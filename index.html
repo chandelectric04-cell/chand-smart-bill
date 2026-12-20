@@ -5,6 +5,10 @@
 <title>Chand Smart Bill</title>
 <meta name="application-name" content="Chand Smart Bill">
 <meta name="claude:search" content="A blue-themed billing app for shopkeepers. Add shop name, address, logo, products and prices, build a bill, and print it on any Bluetooth thermal receipt printer. Also called invoice maker or POS bill printer.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a56db">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -243,5 +247,6 @@ $('ovsh').onclick=sendPhoto;$('ovwa').onclick=sendPhoto;
 renderShop();renderProds();renderLines();prepLogo();
 })();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 </body>
 </html>
