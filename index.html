@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chand Smart Bill</title>
+<meta name="application-name" content="Chand Smart Bill">
+<meta name="claude:search" content="A blue-themed billing app for shopkeepers. Add shop name, address, logo, products and prices, build a bill, and print it on any Bluetooth thermal receipt printer. Also called invoice maker or POS bill printer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef4ff;--card:#fff;--tx:#0f1f3d;--mut:#5b6b8c;--pri:#1a56db;--pri2:#0b3aa8;--bd:#cfdcf5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1630;--card:#122349;--tx:#e8efff;--mut:#9db0d8;--pri:#4b8bff;--pri2:#2f6be0;--bd:#24376a}}
+:root[data-theme="dark"]{--bg:#0b1630;--card:#122349;--tx:#e8efff;--mut:#9db0d8;--pri:#4b8bff;--pri2:#2f6be0;--bd:#24376a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:70px}
+header{background:linear-gradient(135deg,var(--pri2),var(--pri));color:#fff;padding:16px;font-weight:700;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+header small{font-weight:400;opacity:.9}
+nav{display:flex;position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
+nav button{flex:1;padding:12px 4px;border:0;background:none;color:var(--mut);font-weight:600;font-size:14px;border-bottom:3px solid transparent}
+nav button.on{color:var(--pri);border-color:var(--pri)}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:15px}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-weight:600;font-size:15px}
+.btn.alt{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+.btn.red{background:#d9363e}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.sm{flex:0 0 auto}
+.item{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px dashed var(--bd);align-items:center}
+.item:last-child{border:0}.mut{color:var(--mut);font-size:13px}
+.tot{font-size:22px;font-weight:800;color:var(--pri);text-align:right}
+.logo{max-height:70px;max-width:160px;display:block;margin:6px 0;background:#fff;border-radius:8px}
+.sec{display:none}.sec.on{display:block}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--bd);display:flex;gap:8px}
+.bar .btn{flex:1}
+#ov{display:none;position:fixed;inset:0;background:rgba(5,15,40,.6);z-index:20;align-items:flex-end;justify-content:center}#ovc{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto}#ovc a.btn{text-decoration:none;text-align:center;display:block}
+#st{font-size:13px;margin:6px 0;color:var(--mut)}
+.ok{color:#14a44d!important}
+#prev{white-space:pre;font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#fff;color:#000;padding:10px;border-radius:8px;overflow-x:auto;text-align:left}
+@media print{body>*{display:none!important}#pa{display:block!important}}
+#pa{display:none;white-space:pre;font-family:monospace;font-size:12px;color:#000;background:#fff}
+</style>
+</head>
+<body>
+<header><div>🧾 Chand Smart Bill<br><small id="hn">Your shop</small></div><div id="dot" class="mut" style="color:#fff">● Printer not connected</div></header>
+<nav>
+<button class="on" data-t="bill">Bill</button><button data-t="prod">Products</button><button data-t="shop">Shop</button><button data-t="prn">Printer</button>
+</nav>
+<main>
+
+<section class="sec on" id="bill">
+<div class="card">
+<label>Customer name (optional)</label><input id="cust" placeholder="Customer name">
+<label>Select product</label>
+<div class="row"><select id="psel"></select><input id="qty" type="number" min="1" value="1" class="sm" style="width:80px;flex:0 0 80px"></div>
+<div style="margin-top:8px" class="row"><button class="btn" id="addp">+ Add to bill</button></div>
+<div class="mut" style="margin-top:10px">Or add a custom item:</div>
+<div class="row"><input id="cn" placeholder="Item name"><input id="cp" type="number" placeholder="Price" style="flex:0 0 90px"><button class="btn alt sm" id="addc">Add</button></div>
+</div>
+<div class="card"><div id="lines"></div><div class="row" style="margin-top:8px"><label style="margin:0;flex:1">Discount (Rs)</label><input id="disc" type="number" value="0"></div><div class="tot" id="tot">Rs 0</div></div>
+<div class="card"><div class="mut">Bill preview</div><div id="prev"></div></div>
+</section>
+
+<section class="sec" id="prod">
+<div class="card">
+<div class="row"><input id="pn" placeholder="Product name"><input id="pp" type="number" placeholder="Price" style="flex:0 0 100px"></div>
+<button class="btn" id="padd" style="margin-top:8px;width:100%">+ Save product</button>
+</div>
+<div class="card" id="plist"></div>
+</section>
+
+<section class="sec" id="shop">
+<div class="card">
+<label>Shop name</label><input id="sn" placeholder="Shop name">
+<label>Address</label><textarea id="sa" rows="2" placeholder="Address"></textarea>
+<label>Phone</label><input id="sp" placeholder="Phone number">
+<label>Message at the bottom of the bill</label><input id="sf" value="Thank you! Come again.">
+<label>Logo</label><img id="lp" class="logo" style="display:none" alt="logo">
+<input type="file" id="lf" accept="image/*">
+<div class="row" style="margin-top:8px"><label style="margin:0">Print logo on bill</label><select id="lon"><option value="1">Yes</option><option value="0">No</option></select></div>
+<button class="btn" id="ssave" style="margin-top:10px;width:100%">Save</button>
+<button class="btn alt" id="lrm" style="margin-top:8px;width:100%">Remove logo</button>
+</div>
+</section>
+
+<section class="sec" id="prn">
+<div class="card">
+<div id="st">Printer not connected.</div>
+<label>Paper size</label><select id="pw"><option value="32">58mm (small)</option><option value="48">80mm (large)</option></select>
+<label>Bill style</label><select id="pm"><option value="img">Design (logo, nice layout, any language)</option><option value="txt">Text (fast)</option></select>
+<button class="btn" id="conn" style="margin-top:10px;width:100%">🔵 Bluetooth Printer Connect</button>
+<button class="btn alt" id="disc2" style="margin-top:8px;width:100%">Disconnect</button>
+<p class="mut">Turn on the printer and your phone's Bluetooth, tap Connect, then pick the printer from the list. Works in Chrome on Android. If your printer does not connect, use Print / Share below.</p>
+</div>
+</section>
+</main>
+
+<div class="bar"><button class="btn" id="pbt">🖨 Bluetooth Print</button><button class="btn alt" id="pbr">Print / Share</button><button class="btn red sm" id="clr" style="flex:0 0 auto">Clear</button></div>
+<div id="ov"><div id="ovc"><div class="mut" style="margin-bottom:6px">Bill ready</div><div id="prev2" style="white-space:pre;font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#fff;color:#000;padding:10px;border-radius:8px;overflow-x:auto"></div><div class="row" style="margin-top:10px"><button class="btn" id="ovcopy">📋 Copy</button><a class="btn" id="ovwa" href="#" target="_blank" rel="noopener">📤 Send photo</a></div><div class="row" style="margin-top:8px"><button class="btn alt" id="ovsh">Share</button><button class="btn alt" id="ovx">Close</button></div><div id="ovm" class="mut" style="margin-top:6px"></div></div></div>
+<div id="pa"></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var S={shop:{name:'',addr:'',phone:'',foot:'Thank you! Come again.',logo:'',lon:'1'},prods:[],lines:[],w:'32'};
+try{var r=localStorage.getItem('bm1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+function save(){try{localStorage.setItem('bm1',JSON.stringify(S))}catch(e){}}
+var dev=null,chr=null,logoBits=null;
+
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+document.querySelectorAll('.sec').forEach(function(s){s.classList.remove('on')});$(b.dataset.t).classList.add('on')}});
+
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function money(n){return (Math.round(n*100)/100).toString()}
+function ascii(s){return String(s).replace(/[^\x20-\x7E]/g,'?')}
+
+function renderShop(){$('sn').value=S.shop.name;$('sa').value=S.shop.addr;$('sp').value=S.shop.phone;$('sf').value=S.shop.foot;$('lon').value=S.shop.lon;
+$('hn').textContent=S.shop.name||'Your shop';
+if(S.shop.logo){$('lp').src=S.shop.logo;$('lp').style.display='block'}else{$('lp').style.display='none'}$('pw').value=S.w}
+function renderProds(){
+var h='';S.prods.forEach(function(p,i){h+='<div class="item"><div>'+esc(p.n)+'<div class="mut">Rs '+money(p.p)+'</div></div><button class="btn alt sm" data-d="'+i+'">Remove</button></div>'});
+$('plist').innerHTML=h||'<div class="mut">No products yet. Add one above.</div>';
+$('psel').innerHTML=S.prods.length?S.prods.map(function(p,i){return '<option value="'+i+'">'+esc(p.n)+' - Rs '+money(p.p)+'</option>'}).join(''):'<option value="">Add a product first</option>';
+$('plist').querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){S.prods.splice(+b.dataset.d,1);save();renderProds()}})}
+function total(){var t=0;S.lines.forEach(function(l){t+=l.p*l.q});return t}
+function renderLines(){
+var h='';S.lines.forEach(function(l,i){h+='<div class="item"><div>'+esc(l.n)+'<div class="mut">'+l.q+' x Rs '+money(l.p)+'</div></div><div><b>Rs '+money(l.p*l.q)+'</b> <button class="btn alt sm" data-x="'+i+'">✕</button></div></div>'});
+$('lines').innerHTML=h||'<div class="mut">The bill is empty.</div>';
+var d=+$('disc').value||0;$('tot').textContent='Rs '+money(Math.max(0,total()-d));
+$('lines').querySelectorAll('[data-x]').forEach(function(b){b.onclick=function(){S.lines.splice(+b.dataset.x,1);save();renderLines()}});
+$('prev').textContent=receiptText();$('pa').textContent=receiptText()}
+
+function pad(l,rv,w){l=ascii(l);rv=ascii(rv);var sp=w-l.length-rv.length;if(sp<1){l=l.slice(0,w-rv.length-1);sp=1}return l+Array(sp+1).join(' ')+rv}
+function ctr(s,w){s=ascii(s);var sp=Math.max(0,Math.floor((w-s.length)/2));return Array(sp+1).join(' ')+s}
+function wrap(s,w){s=ascii(s);var o=[];while(s.length>w){o.push(s.slice(0,w));s=s.slice(w)}o.push(s);return o}
+function receiptParts(){
+var w=+S.w,L=[],ln=Array(w+1).join('-'),d=new Date(),sh=S.shop;
+var head=[];if(sh.name)head.push({t:sh.name,big:1});wrap(sh.addr||'',w).forEach(function(x){if(x.trim())head.push({t:x})});if(sh.phone)head.push({t:'Ph: '+sh.phone});
+var body=[];body.push(ln);body.push('Date: '+d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}));
+if($('cust').value.trim())body.push('Customer: '+ascii($('cust').value.trim()));
+body.push(ln);var qw=w>32?6:4,rw=w>32?9:7,aw=w>32?10:8,nw=w-qw-rw-aw;var col=function(s,n,r){s=ascii(s).slice(0,n);var sp=Array(n-s.length+1).join(' ');return r?sp+s:s+sp};
+body.push(col('Item',nw)+col('Qty',qw,1)+col('Rate',rw,1)+col('Amount',aw,1));
+S.lines.forEach(function(l){var nm=ascii(l.n),pt=[];while(nm.length>nw){pt.push(nm.slice(0,nw));nm=nm.slice(nw)}pt.push(nm);body.push(col(pt[0],nw)+col(l.q,qw,1)+col(money(l.p),rw,1)+col(money(l.p*l.q),aw,1));for(var i=1;i<pt.length;i++)body.push(pt[i])});
+body.push(ln);var t=total(),dc=+$('disc').value||0;
+if(dc>0){body.push(pad('Subtotal',money(t),w));body.push(pad('Discount','-'+money(dc),w))}
+var foot=[{t:pad('TOTAL Rs',money(Math.max(0,t-dc)),w),bold:1},{t:ln},{t:sh.foot||'',c:1}];
+return {head:head,body:body,foot:foot,w:w}}
+function receiptText(){var p=receiptParts(),o=[];p.head.forEach(function(h){o.push(ctr(h.t,p.w))});p.body.forEach(function(b){o.push(b)});p.foot.forEach(function(f){o.push(f.c?ctr(f.t,p.w):f.t)});return o.join('\n')}
+
+// ESC/POS
+function enc(s){var a=[];s=ascii(s);for(var i=0;i<s.length;i++)a.push(s.charCodeAt(i));return a}
+function buildBytes(){
+var p=receiptParts(),b=[0x1B,0x40];
+b.push(0x1B,0x61,1);
+if(S.shop.lon==='1'&&logoBits){b=b.concat(logoBits.data);b.push(0x0A)}
+p.head.forEach(function(h){if(h.big){b.push(0x1D,0x21,0x11,0x1B,0x45,1)}b=b.concat(enc(h.t),[0x0A]);if(h.big)b.push(0x1D,0x21,0,0x1B,0x45,0)});
+b.push(0x1B,0x61,0);p.body.forEach(function(x){b=b.concat(enc(x),[0x0A])});
+p.foot.forEach(function(f){if(f.bold)b.push(0x1B,0x45,1,0x1D,0x21,0x01);if(f.c)b.push(0x1B,0x61,1);b=b.concat(enc(f.t),[0x0A]);if(f.bold)b.push(0x1B,0x45,0,0x1D,0x21,0);if(f.c)b.push(0x1B,0x61,0)});
+b.push(0x0A,0x0A,0x0A,0x0A);return new Uint8Array(b)}
+
+function drawBill(W,cb){
+var f=W/384,sh=S.shop,L=S.lines,d=new Date(),P=10*f,F='system-ui,Arial,sans-serif',y=8*f;
+var c=document.createElement('canvas');c.width=W;c.height=3000;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,3000);x.fillStyle='#000';x.textBaseline='top';
+function wr(t,mw){var o=[],ln='';String(t).split(' ').forEach(function(w){var s=ln?ln+' '+w:w;if(x.measureText(s).width>mw&&ln){o.push(ln);ln=w}else ln=s});o.push(ln);return o}
+function ct(t,sz,b){x.font=(b?'bold ':'')+sz*f+'px '+F;x.textAlign='center';wr(t,W-2*P).forEach(function(s){x.fillText(s,W/2,y);y+=sz*f*1.25})}
+function dash(){x.strokeStyle='#000';x.lineWidth=1.5*f;x.setLineDash([6*f,4*f]);x.beginPath();x.moveTo(P,y+4*f);x.lineTo(W-P,y+4*f);x.stroke();y+=10*f}
+function go(img){
+if(img){var lw=Math.min(W*.5,img.width),lh=lw*img.height/img.width;if(lh>90*f){lh=90*f;lw=lh*img.width/img.height}x.drawImage(img,(W-lw)/2,y,lw,lh);y+=lh+6*f}
+if(sh.name)ct(sh.name,28,1);if(sh.addr)ct(sh.addr,17);if(sh.phone)ct('Ph: '+sh.phone,17);
+y+=2*f;dash();
+x.textAlign='left';x.font=17*f+'px '+F;x.fillText('Date: '+d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}),P,y);y+=22*f;
+var cu=$('cust').value.trim();if(cu){x.fillText('Customer: '+cu,P,y);y+=22*f}
+dash();
+var qx=W*.48,rx=W*.73,ax=W-P,nw=W*.34;
+x.font='bold '+16*f+'px '+F;x.textAlign='left';x.fillText('Item',P,y);x.textAlign='center';x.fillText('Qty',qx,y);x.textAlign='right';x.fillText('Rate',rx,y);x.fillText('Amount',ax,y);y+=22*f;dash();
+x.font=18*f+'px '+F;
+L.forEach(function(l){var ns=wr(l.n,nw);x.textAlign='left';x.fillText(ns[0],P,y);x.textAlign='center';x.fillText(l.q,qx,y);x.textAlign='right';x.fillText(money(l.p),rx,y);x.fillText(money(l.p*l.q),ax,y);y+=23*f;for(var i=1;i<ns.length;i++){x.textAlign='left';x.fillText(ns[i],P,y);y+=23*f}});
+dash();
+var t=total(),dc=+$('disc').value||0;x.font=17*f+'px '+F;
+if(dc>0){x.textAlign='left';x.fillText('Subtotal',P,y);x.textAlign='right';x.fillText(money(t),ax,y);y+=22*f;x.textAlign='left';x.fillText('Discount',P,y);x.textAlign='right';x.fillText('-'+money(dc),ax,y);y+=22*f}
+x.fillRect(P,y,W-2*P,36*f);x.fillStyle='#fff';x.font='bold '+22*f+'px '+F;x.textAlign='left';x.fillText('TOTAL',P+6*f,y+6*f);x.textAlign='right';x.fillText('Rs '+money(Math.max(0,t-dc)),ax-6*f,y+6*f);y+=46*f;x.fillStyle='#000';
+if(sh.foot)ct(sh.foot,17);y+=14*f;
+var o=document.createElement('canvas');o.width=W;o.height=Math.ceil(y);var ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,W,o.height);ox.drawImage(c,0,0);cb(o)}
+if(S.shop.logo&&S.shop.lon==='1'){var im=new Image();im.onload=function(){go(im)};im.onerror=function(){go(null)};im.src=S.shop.logo}else go(null)}
+function rasterOf(o){var W=o.width,H=o.height,bw=W/8,d=o.getContext('2d').getImageData(0,0,W,H).data,out=[];
+for(var y0=0;y0<H;y0+=200){var h=Math.min(200,H-y0);out.push(0x1D,0x76,0x30,0,bw&255,bw>>8,h&255,h>>8);for(var y=y0;y<y0+h;y++)for(var b=0;b<bw;b++){var v=0;for(var k=0;k<8;k++){var i=(y*W+b*8+k)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<140)v|=0x80>>k}out.push(v)}}return out}
+function imgBytes(){return new Promise(function(res){drawBill(+S.w===48?576:384,function(o){res(new Uint8Array([0x1B,0x40,0x1B,0x61,0].concat(rasterOf(o),[0x0A,0x0A,0x0A,0x0A])))})})}
+function prepLogo(cb){
+if(!S.shop.logo){logoBits=null;return cb&&cb()}
+var im=new Image();im.onload=function(){
+var W=+S.w===48?576:384,H=Math.max(8,Math.round(im.height*W/im.width));H=Math.min(H,300);
+var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);
+var d=x.getImageData(0,0,W,H).data,bw=W/8,out=[0x1D,0x76,0x30,0,bw&255,bw>>8,H&255,H>>8];
+for(var y=0;y<H;y++)for(var bx=0;bx<bw;bx++){var v=0;for(var k=0;k<8;k++){var i=((y*W)+bx*8+k)*4;var g=d[i]*.3+d[i+1]*.59+d[i+2]*.11;if(g<140)v|=(0x80>>k)}out.push(v)}
+logoBits={data:out};cb&&cb()};im.onerror=function(){logoBits=null;cb&&cb()};im.src=S.shop.logo}
+
+function setSt(t,ok){$('st').textContent=t;$('st').className=ok?'ok':'';$('dot').textContent=ok?'● Printer connected':'● Printer not connected'}
+var SV=['000018f0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000fee7-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','00001101-0000-1000-8000-00805f9b34fb'];
+async function connect(){
+if(!navigator.bluetooth){setSt('Bluetooth is not supported in this browser. Open this page in Chrome on Android.');return}
+try{setSt('Searching...');
+dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SV});
+dev.addEventListener('gattserverdisconnected',function(){chr=null;setSt('Printer disconnected.')});
+var srv=await dev.gatt.connect(),ss=await srv.getPrimaryServices();chr=null;
+for(var i=0;i<ss.length&&!chr;i++){var cs=await ss[i].getCharacteristics();for(var j=0;j<cs.length;j++){if(cs[j].properties.write||cs[j].properties.writeWithoutResponse){chr=cs[j];break}}}
+if(!chr){setSt('No print channel found on this device.');return}
+setSt('Connected: '+(dev.name||'printer'),true)}catch(e){setSt('Could not connect: '+(e.message||e))}}
+async function btPrint(){
+if(!S.lines.length){$('lines').innerHTML='<div class="mut">Add items to the bill first.</div>';return}
+if(!chr){setSt('Connect a printer in the Printer tab first.');document.querySelector('[data-t=prn]').click();return}
+try{var d;if(S.mode==='txt'){await new Promise(function(r){prepLogo(r)});d=buildBytes()}else{d=await imgBytes()}
+for(var i=0;i<d.length;i+=100){var ch=d.slice(i,i+100);if(chr.properties.writeWithoutResponse)await chr.writeValueWithoutResponse(ch);else await chr.writeValue(ch);await new Promise(function(r){setTimeout(r,25)})}
+}catch(e){setSt('Print error: '+(e.message||e))}}
+
+$('conn').onclick=connect;
+$('disc2').onclick=function(){try{dev&&dev.gatt.disconnect()}catch(e){}chr=null;setSt('Printer not connected.')};
+$('pbt').onclick=btPrint;
+$('pbr').onclick=function(){renderLines();var t=receiptText();$('prev2').textContent='';drawBill(S.w==='48'?576:384,function(c){window._bc=c;window._bf=null;c.toBlob(function(b){try{window._bf=new File([b],'bill.png',{type:'image/png'})}catch(e){}});var im=new Image();im.src=c.toDataURL('image/png');im.alt='Bill';im.style.cssText='width:100%;max-width:380px;display:block;margin:auto';$('prev2').innerHTML='';$('prev2').appendChild(im)});$('ovm').textContent='';$('ov').style.display='flex'};
+$('ovx').onclick=function(){$('ov').style.display='none'};
+$('ovwa').onclick=function(e){e.preventDefault();var c=window._bc,msg=function(){$('ovm').textContent='Sharing a photo is not available on this screen. Open the link in Chrome, or press and hold the bill photo and choose Save or Share.'};if(!c||!navigator.canShare||!navigator.share){msg();return}c.toBlob(function(b){try{var fl=new File([b],'bill.png',{type:'image/png'});if(navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Bill'}).catch(function(){})}else msg()}catch(x){msg()}})};
+$('ovcopy').onclick=function(){var t=receiptText(),ok=function(){$('ovm').textContent='Copied ✓'};
+var fb=function(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){$('ovm').textContent='Could not copy. Press and hold the bill to select it.'}document.body.removeChild(a)};
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb()};
+$('ovsh').onclick=function(){var c=window._bc;if(!c)return;var msg=function(){$('ovm').textContent='Press and hold the bill photo and choose Save or Share.'};c.toBlob(function(b){try{var fl=new File([b],'bill.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Bill'}).catch(function(){})}else if(navigator.share){navigator.share({title:'Bill',text:receiptText()}).catch(function(){})}else msg()}catch(e){msg()}})};
+$('clr').onclick=function(){S.lines=[];$('cust').value='';$('disc').value=0;save();renderLines()};
+$('pm').value=S.mode||'img';$('pm').onchange=function(){S.mode=$('pm').value;save()};
+$('pw').onchange=function(){S.w=$('pw').value;save();prepLogo();renderLines()};
+$('addp').onclick=function(){var p=S.prods[+$('psel').value];if(!p)return;S.lines.push({n:p.n,p:p.p,q:Math.max(1,+$('qty').value||1)});save();renderLines()};
+$('addc').onclick=function(){var n=$('cn').value.trim(),p=+$('cp').value;if(!n||!(p>=0))return;S.lines.push({n:n,p:p,q:Math.max(1,+$('qty').value||1)});$('cn').value='';$('cp').value='';save();renderLines()};
+$('padd').onclick=function(){var n=$('pn').value.trim(),p=+$('pp').value;if(!n||!(p>=0))return;S.prods.push({n:n,p:p});$('pn').value='';$('pp').value='';save();renderProds()};
+$('disc').oninput=renderLines;
+$('ssave').onclick=function(){S.shop.name=$('sn').value.trim();S.shop.addr=$('sa').value.trim();S.shop.phone=$('sp').value.trim();S.shop.foot=$('sf').value;S.shop.lon=$('lon').value;save();renderShop();renderLines();$('ssave').textContent='Saved ✓';setTimeout(function(){$('ssave').textContent='Save'},1500)};
+$('lf').onchange=function(){var f=this.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){
+var im=new Image();im.onload=function(){var c=document.createElement('canvas'),m=400,s=Math.min(1,m/im.width);c.width=im.width*s;c.height=im.height*s;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.shop.logo=c.toDataURL('image/png');save();renderShop();prepLogo()};im.src=fr.result};fr.readAsDataURL(f)};
+$('lrm').onclick=function(){S.shop.logo='';logoBits=null;save();renderShop()};
+function sendPhoto(e){if(e&&e.preventDefault)e.preventDefault();var fl=window._bf,m=$('ovm');
+if(!fl){m.textContent='The photo is still getting ready. Tap again.';return}
+if(!navigator.share){m.textContent='Sharing is not supported here. Press and hold the bill photo and choose Save.';return}
+var sd={files:[fl],title:'Bill'};
+if(navigator.canShare&&!navigator.canShare(sd)){m.textContent='This browser cannot share photos. Press and hold the bill photo and choose Save.';return}
+navigator.share(sd).then(function(){m.textContent=''}).catch(function(err){if(err&&err.name==='AbortError')return;m.textContent='Share was blocked ('+((err&&err.name)||'error')+'). Press and hold the bill photo, choose Save, then send it from WhatsApp.'})}
+$('ovsh').onclick=sendPhoto;$('ovwa').onclick=sendPhoto;
+renderShop();renderProds();renderLines();prepLogo();
+})();
+</script>
+</body>
+</html>
